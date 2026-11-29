@@ -338,10 +338,11 @@ def create_app(chatbot: ChatBot | None = None, port: int = PORT, preload: bool =
             writer.writerow(["ID", "Дата (UTC)", "Выражение", "Ответ", "Результат"])
             def safe_cell(value):
                 value = "" if value is None else str(value)
-                if not value.startswith(("=", "+", "-", "@", "\t", "\r")):
+                stripped = value.lstrip(" \t\r")
+                if not stripped.startswith(("=", "+", "-", "@")):
                     return value
                 try:
-                    float(value.replace(",", "."))   # обычное число, в т.ч. отрицательное
+                    float(stripped.replace(",", "."))   # обычное число, в т.ч. отрицательное
                 except ValueError:
                     return "'" + value               # потенциальная формула — экранируем
                 return value

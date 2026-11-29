@@ -36,7 +36,10 @@ class AppTests(unittest.TestCase):
         return self.c.post(path, data=json.dumps(body or {}), content_type="application/json", headers=headers or self.h)
 
     def _static(self, name, host=None):
-        return self.c.get("/static/" + name, headers={"Host": host or f"127.0.0.1:{PORT}"})
+        r = self.c.get("/static/" + name, headers={"Host": host or f"127.0.0.1:{PORT}"})
+        r.get_data()    # вычитываем тело в память…
+        r.close()       # …и закрываем файловый дескриптор статического ответа
+        return r
 
     def test_index_renders_with_token_and_version(self):
         r = self.c.get("/", headers={"Host": f"127.0.0.1:{PORT}"})
@@ -149,6 +152,19 @@ class AppTests(unittest.TestCase):
         self.assertIn("text/csv", exported.content_type)
         self.assertIn("2+2", exported.get_data(as_text=True))
         self.assertIn("\ufeff", exported.get_data(as_text=True))
+
+    def test_csv_export_escapes_leading_whitespace_formulas(self):
+        bot = self.app.config["BOT"]
+        bot.calculator_history.add(" =SUM(A1:A2)", "Результат: 42")
+        bot.calculator_history.add("5 + 5", "  =cmd|' /C calc'")
+        text = self.c.get("/calculator/export.csv", headers=self.h).get_data(as_text=True)
+        self.assertIn("' =SUM(A1:A2)", text)   # формула с пробелом в начале экранирована
+        self.assertIn("'  =cmd", text)         # в поле ответа — тоже
+        bot.calculator_history.add("10 - 15", "Итог: -5")
+        text = self.c.get("/calculator/export.csv", headers=self.h).get_data(as_text=True)
+        self.assertIn(";-5\r\n", text)         # отрицательный результат по-прежнему число
+        self.assertNotIn("'-5", text)
+
 
     def test_csv_export_keeps_negative_numbers_and_escapes_formulas(self):
         bot = self.app.config["BOT"]
