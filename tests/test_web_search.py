@@ -55,6 +55,33 @@ class WebSearchTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+class TestEnvProxyDisabled(unittest.TestCase):
+    """Запросы не должны ходить через прокси из окружения: иначе _peer_is_public проверит IP прокси."""
+
+    NO_PROXIES = {"http": None, "https": None, "all": None}
+
+    def test_fetch_passes_no_proxies(self):
+        class FakeResp:
+            status_code = 200
+            headers = {"Content-Type": "text/html"}
+            def __init__(self):
+                sock = SimpleNamespace(getpeername=lambda: ("93.184.216.34", 443))
+                self.raw = SimpleNamespace(_connection=SimpleNamespace(sock=sock))
+            def iter_content(self, n):
+                yield b"<html><body><p>" + b"x" * 80 + b"</p></body></html>"
+            def close(self):
+                pass
+        with mock.patch.object(WebSearch, "is_public_url", return_value=True), \
+             mock.patch("tools.web_search.requests.get", return_value=FakeResp()) as get:
+            WebSearch().fetch_text("https://example.com/page")
+        self.assertEqual(get.call_args.kwargs.get("proxies"), self.NO_PROXIES)
+
+    def test_search_passes_no_proxies(self):
+        resp = mock.Mock(status_code=200, text="<html></html>")
+        with mock.patch("tools.web_search.requests.get", return_value=resp) as get:
+            WebSearch()._bing("python", 5)
+        self.assertEqual(get.call_args.kwargs.get("proxies"), self.NO_PROXIES)
+
 class TestPeerCheck(unittest.TestCase):
     @staticmethod
     def _resp(ip):

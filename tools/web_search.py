@@ -26,6 +26,9 @@ log = logging.getLogger(__name__)
 BLOCKED_DOMAINS = ("forum18", "safemoonton", "tlauncher")
 MAX_PAGE_BYTES = 600_000
 MAX_REDIRECTS = 3
+# Прокси из окружения (HTTP_PROXY/HTTPS_PROXY/ALL_PROXY) отключаем явно: иначе запрос уйдёт
+# через прокси, и _peer_is_public увидит IP прокси, а не сайта — защиту от rebinding можно обойти.
+NO_PROXIES = {"http": None, "https": None, "all": None}
 
 
 class WebSearch:
@@ -91,7 +94,7 @@ class WebSearch:
         try:
             r = requests.get("https://www.bing.com/search", params={"q": query, "format": "rss", "setlang": "ru"},
                              headers={**self.headers, "Accept": "application/rss+xml,application/xml,text/xml,*/*"},
-                             timeout=self.timeout)
+                             timeout=self.timeout, proxies=NO_PROXIES)
             if r.status_code != 200:
                 log.info("[WEB] Bing RSS HTTP %s", r.status_code)
                 return []
@@ -132,7 +135,7 @@ class WebSearch:
     def _bing(self, query, limit):
         try:
             r = requests.get("https://www.bing.com/search", params={"q": query, "setlang": "ru"},
-                             headers=self.headers, timeout=self.timeout)
+                             headers=self.headers, timeout=self.timeout, proxies=NO_PROXIES)
             if r.status_code != 200:
                 return []
             soup = BeautifulSoup(r.text, "html.parser")
@@ -155,7 +158,7 @@ class WebSearch:
     def _ddg(self, query, limit):
         try:
             r = requests.get("https://html.duckduckgo.com/html/", params={"q": query, "kl": "ru-ru"},
-                             headers={**self.headers, "Referer": "https://html.duckduckgo.com/"}, timeout=self.timeout)
+                             headers={**self.headers, "Referer": "https://html.duckduckgo.com/"}, timeout=self.timeout, proxies=NO_PROXIES)
             if r.status_code != 200:
                 return []
             soup = BeautifulSoup(r.text, "html.parser")
@@ -226,7 +229,7 @@ class WebSearch:
             for _ in range(MAX_REDIRECTS + 1):
                 if not self.is_public_url(current):
                     return ""
-                r = requests.get(current, headers=self.headers, timeout=self.timeout, stream=True, allow_redirects=False)
+                r = requests.get(current, headers=self.headers, timeout=self.timeout, stream=True, allow_redirects=False, proxies=NO_PROXIES)
                 if not self._peer_is_public(r):
                     r.close()
                     return ""
