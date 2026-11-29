@@ -370,5 +370,20 @@ class AppTests(unittest.TestCase):
         self.assertTrue(self.c.get("/health", headers=self.h).get_json()["ok"])
 
 
+    def test_security_headers(self):
+        r = self.c.get("/health", headers=self.h)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(r.headers.get("Referrer-Policy"), "no-referrer")
+        self.assertEqual(r.headers.get("X-Frame-Options"), "DENY")
+        csp = r.headers.get("Content-Security-Policy", "")
+        self.assertIn("default-src 'self'", csp)
+        self.assertIn("script-src 'self'", csp)
+        self.assertIn("frame-ancestors 'none'", csp)
+        # заголовки должны быть и на ошибочных ответах (after_request покрывает все)
+        bad = self.c.get("/history", headers={"Host": "evil.example:5000"})
+        self.assertEqual(bad.status_code, 403)
+        self.assertEqual(bad.headers.get("X-Content-Type-Options"), "nosniff")
+
 if __name__ == "__main__":
     unittest.main()

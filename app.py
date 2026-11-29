@@ -150,6 +150,21 @@ def create_app(chatbot: ChatBot | None = None, port: int = PORT, preload: bool =
                 return jsonify({"error": "bad token"}), 403
         return None
 
+    @app.after_request
+    def security_headers(resp):
+        # Defense-in-depth: CSP не даст выполнить чужой скрипт, даже если он когда-нибудь
+        # просочится в разметку; nosniff запрещает MIME-подмену; no-referrer не утечёт
+        # адрес с ключом запуска при внешних переходах; DENY/frame-ancestors — от встраивания.
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Content-Security-Policy",
+                                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+                                "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        return resp
+
+
     def _text() -> str:
         data = request.get_json(silent=True) or {}
         return str(data.get("text", "") or "").strip()
