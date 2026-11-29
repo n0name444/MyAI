@@ -341,6 +341,12 @@ class ComputerControl:
     @staticmethod
     def _assert_target(win: Tuple[int, str, str], keys: Optional[Tuple[str, ...]] = None) -> None:
         exe = win[2]
+        if not exe:
+            # Процесс окна не определён (OpenProcess не удался: повышенные права, защищённый
+            # процесс, нет активного окна). Fail-closed: в непроверенное окно не вводим —
+            # вдруг это терминал, который мы не смогли распознать.
+            raise ValueError("Не удалось определить приложение активного окна (возможно, оно запущено "
+                             "от имени администратора). В непроверенные окна я не ввожу.")
         if exe in BLOCKED_EXES:
             raise ValueError("В терминалы, PowerShell и системные консоли я ничего не ввожу.")
         if exe in IDE_EXES and not _ALLOW_IDE_INPUT:

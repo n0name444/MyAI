@@ -142,6 +142,43 @@ class ExecuteTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+class TestUnknownProcessFailClosed(unittest.TestCase):
+    """exe активного окна не определён -> ввод запрещён (fail-closed), а не разрешён."""
+
+    def test_empty_exe_blocks_text(self):
+        with self.assertRaises(ValueError):
+            cc.ComputerControl._assert_target((1, "Безымянный — Блокнот", ""))
+
+    def test_empty_exe_blocks_keys(self):
+        with self.assertRaises(ValueError):
+            cc.ComputerControl._assert_target((1, "cmd", ""), keys=("enter",))
+
+    def test_known_app_still_allowed(self):
+        cc.ComputerControl._assert_target((1, "Безымянный — Блокнот", "notepad.exe"))  # без исключения
+
+    def test_type_text_does_not_send_to_unknown_window(self):
+        tool = cc.ComputerControl()
+        unknown = (7, "Неизвестное окно", "")
+        with mock.patch.object(cc, "IS_WINDOWS", True), \
+             mock.patch.object(cc, "pyautogui", mock.Mock()), \
+             mock.patch.object(cc, "_foreground", return_value=unknown), \
+             mock.patch.object(cc, "_send_unicode") as send:
+            with self.assertRaises(ValueError):
+                tool.type_text("привет")
+            send.assert_not_called()
+
+    def test_guard_aborts_when_process_becomes_unknown(self):
+        # Фокус формально тот же (hwnd), но процесс посреди ввода перестал определяться.
+        tool = cc.ComputerControl()
+        notepad, unknown = (7, "Безымянный — Блокнот", "notepad.exe"), (7, "Безымянный — Блокнот", "")
+        def fake_send(text, guard=None):
+            guard()
+        with mock.patch.object(cc, "IS_WINDOWS", True), \
+             mock.patch.object(cc, "pyautogui", mock.Mock()), \
+             mock.patch.object(cc, "_foreground", side_effect=[notepad, unknown]), \
+             mock.patch.object(cc, "_send_unicode", fake_send):
+            with self.assertRaises(ValueError):
+                tool.type_text("привет")
 
 
 class TestInputSafety(unittest.TestCase):
