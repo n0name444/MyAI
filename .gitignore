@@ -11,4 +11,5 @@ logs/
 
 # Локальные базы данных
 *.sqlite3
-*.db.venv-ci/
+*.db
+.venv-ci/
