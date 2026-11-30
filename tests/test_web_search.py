@@ -35,6 +35,9 @@ class WebSearchTests(unittest.TestCase):
 
     def test_bad_rss(self):
         self.assertEqual(WebSearch.parse_rss("<rss><oops"), [])
+
+
+    def test_unwrap_bing(self):
         target = "https://example.com/page?a=1"
         u = "a1" + base64.urlsafe_b64encode(target.encode()).decode().rstrip("=")
         self.assertEqual(WebSearch.unwrap_bing(f"https://www.bing.com/ck/a?!&&p=x&u={u}&ntb=1"), target)
