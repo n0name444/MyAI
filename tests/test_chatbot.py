@@ -242,6 +242,15 @@ if __name__ == "__main__":
     unittest.main()
 
 class TestNameRecognition(unittest.TestCase):
+
+    def test_renaming_removes_old_name_note(self):
+        self.bot.reply("Меня зовут Иван")
+        self.bot.reply("Меня зовут Пётр")
+        notes = [x["text"] for x in self.bot.memory.list_items()]
+        self.assertIn("Пользователя зовут Пётр", notes)
+        self.assertNotIn("Пользователя зовут Иван", notes)
+        self.assertEqual(self.bot.user_name, "Пётр")
+
     def setUp(self):
         class EchoModel:
             def generate_response(self, prompt, max_new_tokens=600):
@@ -295,3 +304,18 @@ class ReloadModelTests(Base):
         self.assertIsNone(b.model)
         self.assertIsNone(b.tokenizer)
         self.assertEqual(b._model_state, "idle")
+
+
+class TestMemoryNotesCap(unittest.TestCase):
+    def test_notes_capped_keeps_newest(self):
+        from unittest import mock
+        import memory as memory_mod
+        with tempfile.TemporaryDirectory() as tmp:
+            m = Memory(os.path.join(tmp, "m.sqlite3"))
+            with mock.patch.object(memory_mod, "MAX_NOTES_KEPT", 5):
+                for i in range(8):
+                    self.assertTrue(m.add(f"заметка номер {i}"))
+            self.assertEqual(m.stats()["notes"], 5)
+            notes = m.list_notes(10)
+            self.assertIn("заметка номер 7", notes)
+            self.assertNotIn("заметка номер 0", notes)

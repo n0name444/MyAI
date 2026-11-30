@@ -12,6 +12,7 @@ log = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 MAX_TURNS_KEPT = 1000
+MAX_NOTES_KEPT = 1000
 
 # Служебные слова не должны сопоставлять заметки («что», «как», «меня»...).
 STOPWORDS = frozenset("""
@@ -75,6 +76,8 @@ class Memory:
             if any(r["text"].casefold() == folded for r in con.execute("SELECT text FROM memories")):
                 return False
             con.execute("INSERT INTO memories(text, kind) VALUES (?, ?)", (text, kind))
+            con.execute("DELETE FROM memories WHERE id NOT IN (SELECT id FROM memories ORDER BY id DESC LIMIT ?)",
+                        (MAX_NOTES_KEPT,))
         return True
 
     def list_notes(self, limit: int = 30) -> List[str]:

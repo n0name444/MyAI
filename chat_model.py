@@ -825,7 +825,9 @@ class ChatBot:
         if not user_text:
             yield self._done("Напиши сообщение.", "CHAT")
             return
-        started, prev, trace = time.monotonic(), self._last_route, {}
+        with self._lock:
+            prev = self._last_route
+        started, trace = time.monotonic(), {}
         final: Optional[Dict[str, Any]] = None
         outcome: Optional[str] = None
         error: Optional[str] = None
@@ -862,6 +864,7 @@ class ChatBot:
         trace = trace if trace is not None else {}
         if self._remember_name(user_text):
             try:
+                self.memory.forget_prefix(NAME_NOTE_PREFIX)   # убираем прежнюю заметку с именем
                 self.memory.add(NAME_NOTE_PREFIX + self.user_name)
             except Exception:
                 pass
@@ -872,7 +875,9 @@ class ChatBot:
             yield self._finish(user_text, answer, "CHAT")
             return
 
-        decision = self.router.decide(user_text, prev_route=self._last_route) if self.router else None
+        with self._lock:
+            prev_route = self._last_route
+        decision = self.router.decide(user_text, prev_route=prev_route) if self.router else None
         route = decision.route if decision else "CHAT"
         log.info("[ROUTE] %s (%s) <- %s", route, decision.reason if decision else "-", user_text[:80])
         trace.update(route=route, reason=decision.reason if decision else None,
@@ -887,7 +892,8 @@ class ChatBot:
             route = "CHAT"
             trace["route"] = route
 
-        self._last_route = route
+        with self._lock:
+            self._last_route = route
         if route == "CALCULATOR":
             answer = self._calculator_answer(user_text)
             yield self._finish(user_text, answer, route)
