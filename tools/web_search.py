@@ -14,6 +14,8 @@ import re
 import socket
 import urllib.parse
 import xml.etree.ElementTree as ET
+from defusedxml.ElementTree import fromstring as safe_fromstring
+from defusedxml.common import DefusedXmlException
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, List, Optional
 
@@ -75,8 +77,8 @@ class WebSearch:
     def parse_rss(xml_text: str, limit: int = 20) -> List[Dict[str, str]]:
         """Разбор RSS стандартной библиотекой (lxml не нужен)."""
         try:
-            root = ET.fromstring(xml_text)
-        except ET.ParseError as exc:
+            root = safe_fromstring(xml_text)
+        except (ET.ParseError, DefusedXmlException) as exc:
             log.warning("[WEB] RSS не разобран: %s", exc)
             return []
         results = []

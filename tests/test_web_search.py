@@ -18,10 +18,23 @@ class WebSearchTests(unittest.TestCase):
         self.assertEqual(r[0]["title"], "Python 3.13 & новости")
         self.assertEqual(r[0]["url"], "https://www.python.org/downloads/")
 
+    def test_rss_rejects_entity_expansion(self):
+        bomb = (
+            '<?xml version="1.0"?>'
+            '<!DOCTYPE lolz ['
+            '<!ENTITY lol "lol">'
+            '<!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">'
+            '<!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">'
+            ']>'
+            '<rss><channel><item><title>&lol3;</title></item></channel></rss>'
+        )
+        resp = mock.Mock(status_code=200, text=bomb)
+        with mock.patch("tools.web_search.requests.get", return_value=resp):
+            result = WebSearch()._bing_rss("test", 5)
+        self.assertEqual(result, [])   # бомба отклонена, поиск не падает
+
     def test_bad_rss(self):
         self.assertEqual(WebSearch.parse_rss("<rss><oops"), [])
-
-    def test_unwrap_bing(self):
         target = "https://example.com/page?a=1"
         u = "a1" + base64.urlsafe_b64encode(target.encode()).decode().rstrip("=")
         self.assertEqual(WebSearch.unwrap_bing(f"https://www.bing.com/ck/a?!&&p=x&u={u}&ntb=1"), target)
